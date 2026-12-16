@@ -48,6 +48,8 @@ jobs:
         run: gh release download "$RELEASE_TAG" --pattern release.tar.gz --output release.tar.gz
       - name: Deploy release
         env:
+          ALLOW_TEMPLATE_SMOKE_DEPLOY: ${{ vars.ALLOW_TEMPLATE_SMOKE_DEPLOY }}
+          APP_URL: ${{ vars.APP_URL }}
           DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
           RELEASE_ARTIFACT: release.tar.gz
         run: bash .github/scripts/project-ci.sh deploy
