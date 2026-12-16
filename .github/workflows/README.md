@@ -9,4 +9,4 @@
 
 `release.yml` creates pending deployment jobs for `staging`, `preprod`, and `production`. GitHub shows **Review deployments** when those environments have required reviewers. Approving one environment releases only that job.
 
-Each environment should define `APP_URL`. The URL appears on the deployment job after approval. Add `scripts/deploy.sh` to perform the real provider-specific deployment. Until then, the workflow performs a smoke deployment that validates and extracts the release artifact.
+Each environment must define `APP_URL`. The URL appears on the deployment job after approval. Add `scripts/deploy.sh` to perform the real provider-specific deployment. For this template's workflow test only, set `ALLOW_TEMPLATE_SMOKE_DEPLOY` to `true`. Remove that variable when adopting the template for a real project.

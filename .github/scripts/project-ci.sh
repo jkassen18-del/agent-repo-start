@@ -9,9 +9,11 @@ run_node_install() {
     pnpm install --frozen-lockfile
   elif [[ -f yarn.lock ]]; then
     corepack enable
-    yarn install --immutable
-  elif [[ -f bun.lockb || -f bun.lock ]]; then
-    bun install --frozen-lockfile
+    if [[ "$(yarn --version | cut -d. -f1)" -ge 2 ]]; then
+      yarn install --immutable
+    else
+      yarn install --frozen-lockfile
+    fi
   elif [[ -f package-lock.json ]]; then
     npm ci
   else
@@ -22,13 +24,12 @@ run_node_install() {
 run_node_script() {
   local script="$1"
   if ! node -e "const p=require('./package.json'); process.exit(p.scripts?.['$script'] ? 0 : 1)"; then
-    echo "No $script script is configured; skipping."
-    return
+    echo "package.json must define a $script script." >&2
+    exit 1
   fi
 
   if [[ -f pnpm-lock.yaml ]]; then pnpm run "$script"
   elif [[ -f yarn.lock ]]; then yarn run "$script"
-  elif [[ -f bun.lockb || -f bun.lock ]]; then bun run "$script"
   else npm run "$script"
   fi
 }
@@ -60,6 +61,8 @@ test_project() {
     run_node_script test
   elif [[ -f pyproject.toml || -f requirements.txt ]]; then
     [[ -f requirements.txt ]] && python -m pip install -r requirements.txt
+    [[ -f pyproject.toml ]] && python -m pip install -e .
+    python -m pip install pytest
     python -m pytest
   elif [[ -f go.mod ]]; then
     go test ./...
@@ -82,14 +85,18 @@ package_project() {
 deploy_project() {
   local environment="${DEPLOY_ENVIRONMENT:?DEPLOY_ENVIRONMENT is required}"
   local artifact="${RELEASE_ARTIFACT:?RELEASE_ARTIFACT is required}"
+  local app_url="${APP_URL:?APP_URL must be configured on the GitHub Environment}"
   test -f "$artifact"
   mkdir -p .deployment
   tar -xzf "$artifact" -C .deployment
 
-  if [[ -x scripts/deploy.sh ]]; then
-    scripts/deploy.sh "$environment" "$artifact"
+  if [[ -f scripts/deploy.sh ]]; then
+    bash scripts/deploy.sh "$environment" "$artifact" "$app_url"
+  elif [[ "${ALLOW_TEMPLATE_SMOKE_DEPLOY:-false}" == "true" ]]; then
+    echo "Template smoke deployment completed for $environment at $app_url."
   else
-    echo "Smoke deployment completed for $environment. Add scripts/deploy.sh for a real target."
+    echo "scripts/deploy.sh is required. Set ALLOW_TEMPLATE_SMOKE_DEPLOY=true only while validating this template." >&2
+    exit 1
   fi
 }
 
